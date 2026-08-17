@@ -1,0 +1,32 @@
+# build output
+/target
+
+# demo & benchmark working directories (all regenerable)
+/proxis-cas/
+/proxis-control/
+demo-workdir/
+demo-brief-workdir/
+demo-ui-workdir/
+agent-demo-workdir/
+swe-demo-workdir/
+bench-workdir/
+/store/
+/control/
+*.tmp
+
+# presentation material and generated reports — kept out of the code repo
+*.docx
+*.pptx
+*.excalidraw
+Proxis-Demo-Replay.html
+VIDEO_SCRIPT.md
+DEMO_COMMANDS.md
+DEMO_OUTPUT.md
+BENCHMARKS.md
+LIMITATIONS.md
+
+# python
+__pycache__/
+*.pyc
+/venv/
+/.venv/

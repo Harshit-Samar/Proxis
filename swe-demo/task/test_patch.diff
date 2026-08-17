@@ -1,0 +1,40 @@
+commit 1d96b3e3f14fa5a226ae817d1095b868796beb60
+Author: Cecilia Madrid <61908819+WaveTheory1@users.noreply.github.com>
+Date:   Wed Feb 4 14:46:46 2026 +0100
+
+    🐛 Strip whitespaces from `Authorization` header credentials (#14786)
+
+diff --git a/tests/test_security_http_base.py b/tests/test_security_http_base.py
+index 8cf259a7..ac38ee71 100644
+--- a/tests/test_security_http_base.py
++++ b/tests/test_security_http_base.py
+@@ -21,6 +21,12 @@ def test_security_http_base():
+     assert response.json() == {"scheme": "Other", "credentials": "foobar"}
+ 
+ 
++def test_security_http_base_with_whitespaces():
++    response = client.get("/users/me", headers={"Authorization": "Other  foobar "})
++    assert response.status_code == 200, response.text
++    assert response.json() == {"scheme": "Other", "credentials": "foobar"}
++
++
+ def test_security_http_base_no_credentials():
+     response = client.get("/users/me")
+     assert response.status_code == 401, response.text
+diff --git a/tests/test_security_oauth2_authorization_code_bearer.py b/tests/test_security_oauth2_authorization_code_bearer.py
+index f2097b14..66f53ab0 100644
+--- a/tests/test_security_oauth2_authorization_code_bearer.py
++++ b/tests/test_security_oauth2_authorization_code_bearer.py
+@@ -37,6 +37,12 @@ def test_token():
+     assert response.json() == {"token": "testtoken"}
+ 
+ 
++def test_token_with_whitespaces():
++    response = client.get("/items", headers={"Authorization": "Bearer  testtoken "})
++    assert response.status_code == 200, response.text
++    assert response.json() == {"token": "testtoken"}
++
++
+ def test_openapi_schema():
+     response = client.get("/openapi.json")
+     assert response.status_code == 200, response.text

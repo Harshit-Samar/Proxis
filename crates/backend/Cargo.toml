@@ -1,0 +1,14 @@
+[package]
+name = "proxis-backend"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+proxis-store = { path = "../store" }
+jj-lib = "=0.44.0"
+async-trait = "0.1"
+futures = "0.3"
+hex = "0.4"
+
+[dev-dependencies]
+pollster = "0.4"

@@ -1,0 +1,16 @@
+commit 1d96b3e3f14fa5a226ae817d1095b868796beb60
+Author: Cecilia Madrid <61908819+WaveTheory1@users.noreply.github.com>
+Date:   Wed Feb 4 14:46:46 2026 +0100
+
+    🐛 Strip whitespaces from `Authorization` header credentials (#14786)
+
+diff --git a/fastapi/security/utils.py b/fastapi/security/utils.py
+index 002e68b4..fd349aec 100644
+--- a/fastapi/security/utils.py
++++ b/fastapi/security/utils.py
+@@ -7,4 +7,4 @@ def get_authorization_scheme_param(
+     if not authorization_header_value:
+         return "", ""
+     scheme, _, param = authorization_header_value.partition(" ")
+-    return scheme, param
++    return scheme, param.strip()

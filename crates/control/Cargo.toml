@@ -1,0 +1,28 @@
+[package]
+name = "proxis-control"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "proxis_control"
+path = "src/lib.rs"
+
+[[bin]]
+name = "proxis"
+path = "src/bin/proxis.rs"
+
+[dependencies]
+proxis-store = { path = "../store" }
+proxis-backend = { path = "../backend" }
+jj-lib = "=0.44.0"
+blake3 = "1"
+hex = "0.4"
+libc = "0.2"
+
+[[bin]]
+name = "proxis-bench"
+path = "src/bin/proxis-bench.rs"
+
+[dev-dependencies]
+pollster = "0.4"
+futures = "0.3"

@@ -1,0 +1,22 @@
+{
+  "instance_id": "fastapi__fastapi-14786",
+  "repo": "fastapi/fastapi",
+  "base_commit": "3675e284abfae4f43dd321301ddfa45bcc494056",
+  "fix_commit": "1d96b3e3f14fa5a226ae817d1095b868796beb60",
+  "fix_title": "Strip whitespaces from Authorization header credentials (#14786)",
+  "env": "envs/swe/fastapi-14786",
+  "note": "Constructed from fastapi/fastapi's own history the same way SWE-bench builds instances: the parent commit is the environment, the commit's test changes are the verifier, and its source changes are the withheld reference solution.",
+  "FAIL_TO_PASS": [
+    "tests/test_security_http_base.py::test_security_http_base_with_whitespaces",
+    "tests/test_security_oauth2_authorization_code_bearer.py::test_token_with_whitespaces"
+  ],
+  "PASS_TO_PASS": [
+    "tests/test_security_http_base.py::test_security_http_base",
+    "tests/test_security_http_base.py::test_security_http_base_no_credentials",
+    "tests/test_security_http_base.py::test_openapi_schema",
+    "tests/test_security_oauth2_authorization_code_bearer.py::test_no_token",
+    "tests/test_security_oauth2_authorization_code_bearer.py::test_incorrect_token",
+    "tests/test_security_oauth2_authorization_code_bearer.py::test_token",
+    "tests/test_security_oauth2_authorization_code_bearer.py::test_openapi_schema"
+  ]
+}

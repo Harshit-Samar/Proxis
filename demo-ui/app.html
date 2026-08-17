@@ -1,0 +1,610 @@
+<title>Proxis Console</title>
+<style>
+  :root{
+    --bg:#161011; --panel:#1F1719; --panel2:#261B1E; --line:#382A2E; --line2:#4A363B;
+    --ink:#EFE7DF; --muted:#A08F8A; --faint:#6E5F5C;
+    --accent:#D8566F; --accent-dim:#8B2942;
+    --good:#63BE8C; --good-dim:#2E5E45;
+    --git:#D9A24A; --git-dim:#5C4620;
+    --bad:#E5484D;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55}
+  button{font:inherit;cursor:pointer}
+  ::selection{background:var(--accent-dim);color:var(--ink)}
+
+  #app{display:flex;min-height:100vh}
+
+  /* ── left rail ─────────────────────────────────────────── */
+  aside{width:248px;flex:0 0 248px;border-right:1px solid var(--line);padding:22px 0 30px;
+        display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  .wordmark{font-family:var(--mono);font-weight:700;font-size:22px;letter-spacing:.14em;
+            color:var(--accent);padding:0 20px 4px}
+  .wordsub{font-size:11px;color:var(--faint);padding:0 20px 18px;line-height:1.4}
+  .modechip{margin:0 20px 16px;display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);
+            font-size:10.5px;letter-spacing:.08em;color:var(--muted);border:1px solid var(--line);
+            border-radius:999px;padding:4px 10px;width:fit-content}
+  .modechip .dot{width:7px;height:7px;border-radius:50%;background:var(--good);
+                 box-shadow:0 0 8px var(--good)}
+  .modechip.replay .dot{background:var(--git);box-shadow:0 0 8px var(--git)}
+  .navlabel{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--faint);
+            text-transform:uppercase;padding:8px 20px 6px}
+  .scene-btn{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;
+             border:none;border-left:3px solid transparent;color:var(--muted);
+             padding:8px 17px;font-size:13px;line-height:1.35}
+  .scene-btn:hover{color:var(--ink);background:var(--panel)}
+  .scene-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .scene-btn.active{color:var(--ink);background:var(--panel);border-left-color:var(--accent)}
+  .scene-btn .n{font-family:var(--mono);font-size:11px;color:var(--faint);min-width:16px}
+  .scene-btn.active .n{color:var(--accent)}
+  .scene-btn .done{margin-left:auto;color:var(--good);font-size:12px}
+
+  /* ── main column ───────────────────────────────────────── */
+  main{flex:1;min-width:0;display:flex;flex-direction:column}
+
+  /* store strip */
+  #strip{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 82%,transparent);
+         padding:16px 34px 10px}
+  .strip-in{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+            padding:13px 18px;display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+  .kpi{display:flex;flex-direction:column;gap:1px;min-width:56px}
+  .kpi .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:19px;font-weight:700}
+  .kpi .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
+  .bars{flex:1;min-width:230px;display:flex;flex-direction:column;gap:6px}
+  .brow{display:flex;align-items:center;gap:10px}
+  .brow .bl{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--muted);width:58px;text-transform:uppercase}
+  .brow .bv{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--ink);width:72px;text-align:right}
+  .track{flex:1;height:10px;border-radius:5px;background:var(--panel2);overflow:hidden}
+  .fill{height:100%;border-radius:5px;width:0%;transition:width .9s cubic-bezier(.22,1,.36,1)}
+  .fill.log{background:var(--line2)}
+  .fill.phy{background:linear-gradient(90deg,var(--good-dim),var(--good))}
+  .dedup{display:flex;flex-direction:column;align-items:center;gap:0;min-width:86px}
+  .dedup .dv{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:27px;font-weight:700;color:var(--good)}
+  .dedup .dk{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
+
+  /* stage */
+  #stage{padding:14px 34px 80px;max-width:1020px;width:100%}
+  .req-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--accent);
+               text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:26px;font-weight:650;letter-spacing:-.01em;text-wrap:balance;margin-bottom:6px}
+  .scene-intro{color:var(--muted);max-width:64ch;margin-bottom:22px}
+
+  .steps{display:flex;flex-direction:column;gap:16px}
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;
+        animation:rise .45s cubic-bezier(.22,1,.36,1)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .step-head{display:flex;gap:12px;align-items:baseline;padding:13px 18px 0}
+  .step-head .sn{font-family:var(--mono);font-size:11px;color:var(--accent)}
+  .step-head .sl{font-weight:600;font-size:15px}
+  .term{font-family:var(--mono);font-size:12.5px;line-height:1.7;color:var(--muted);
+        padding:10px 18px 4px;overflow-x:auto;white-space:pre}
+  .term .cmd{color:var(--ink)}
+  .term .cmd::before{content:"$ ";color:var(--accent)}
+  .viz{padding:14px 18px 18px}
+  .narr{color:var(--muted);font-size:13.5px;max-width:66ch;padding:0 18px 16px}
+  .narr b{color:var(--ink);font-weight:600}
+
+  /* run controls */
+  #controls{margin-top:22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .run-btn{background:var(--accent);color:#fff;border:none;border-radius:8px;font-weight:650;
+           padding:11px 22px;font-size:14.5px;display:inline-flex;gap:9px;align-items:center;
+           transition:transform .15s,box-shadow .15s;box-shadow:0 2px 14px rgba(216,86,111,.25)}
+  .run-btn:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(216,86,111,.38)}
+  .run-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .run-btn:disabled{opacity:.45;cursor:default;transform:none;box-shadow:none}
+  .ghost-btn{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:8px;
+             padding:10px 18px;font-size:13.5px}
+  .ghost-btn:hover{color:var(--ink);border-color:var(--faint)}
+  .satisfied{display:inline-flex;gap:9px;align-items:center;font-family:var(--mono);font-size:12px;
+             color:var(--good);border:1px solid var(--good-dim);border-radius:999px;padding:7px 14px;
+             animation:rise .4s}
+  .err{color:var(--bad);font-family:var(--mono);font-size:12.5px}
+
+  /* ── viz components ────────────────────────────────────── */
+  .bignum{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700;font-size:56px;
+          line-height:1.05;letter-spacing:-.02em}
+  .bignum.good{color:var(--good);text-shadow:0 0 34px rgba(99,190,140,.35)}
+  .bigcap{font-size:13px;color:var(--muted);margin-top:4px;max-width:56ch}
+
+  .chunkrow{display:flex;gap:3px;margin:8px 0 8px}
+  .chunk{flex:1;height:30px;border-radius:3px;background:var(--panel2);opacity:0;transform:scaleY(.4);
+         transition:opacity .3s,transform .3s,background .3s}
+  .chunk.on{opacity:1;transform:none}
+  .chunk.reused{background:var(--good-dim);box-shadow:inset 0 0 0 1px var(--good-dim)}
+  .chunk.reused.on{background:var(--good)}
+  .chunk.fresh.on{background:var(--bad);box-shadow:0 0 12px rgba(229,72,77,.5)}
+  .legend{display:flex;gap:18px;font-size:12px;color:var(--muted)}
+  .legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+
+  .faceoff{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+  .forow{display:flex;align-items:center;gap:12px}
+  .forow .who{font-family:var(--mono);font-size:11px;letter-spacing:.1em;width:56px}
+  .forow.us .who{color:var(--good)} .forow.them .who{color:var(--git)}
+  .forow .ftrack{flex:1;height:16px;border-radius:4px;background:var(--panel2);overflow:hidden}
+  .forow .ffill{height:100%;width:0%;transition:width 1.1s cubic-bezier(.22,1,.36,1)}
+  .forow.us .ffill{background:var(--good)} .forow.them .ffill{background:var(--git)}
+  .forow .fval{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12.5px;width:220px}
+  .verdict{font-family:var(--mono);font-size:13px;color:var(--bad);margin-top:8px;font-weight:600}
+
+  .stamp-wrap{display:flex;justify-content:center;padding:14px 0 8px}
+  .stamp{font-family:var(--mono);font-weight:700;font-size:44px;letter-spacing:.18em;color:var(--bad);
+         border:4px solid var(--bad);border-radius:8px;padding:8px 26px;transform:rotate(-5deg);
+         animation:slam .45s cubic-bezier(.34,1.56,.64,1);text-shadow:0 0 26px rgba(229,72,77,.4)}
+  @keyframes slam{from{opacity:0;transform:rotate(-5deg) scale(2.1)}to{opacity:1;transform:rotate(-5deg) scale(1)}}
+
+  .race{display:flex;flex-direction:column;gap:10px;font-family:var(--mono);font-size:13px}
+  .rrow{display:flex;align-items:center;gap:10px;opacity:0;animation:rise .4s forwards}
+  .rrow:nth-child(2){animation-delay:.5s}
+  .rrow .badge{font-weight:700;border-radius:6px;padding:2px 10px;font-size:12px}
+  .badge.ok{color:var(--good);border:1px solid var(--good-dim)}
+  .badge.no{color:var(--bad);border:1px solid var(--bad)}
+
+  .pipe{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-family:var(--mono);font-size:12px}
+  .pchip{border:1px solid var(--line2);border-radius:8px;padding:7px 13px;color:var(--muted);
+         transition:all .3s}
+  .pchip.lit{color:var(--ink);border-color:var(--accent);background:var(--panel2);
+             box-shadow:0 0 14px rgba(216,86,111,.22)}
+  .parrow{color:var(--faint)}
+
+  .kv{font-family:var(--mono);font-size:12.5px;line-height:1.9;overflow-x:auto}
+  .kv .k{color:var(--git)} .kv .hash{color:var(--accent)}
+
+  .forkviz{font-family:var(--mono);font-size:13px;line-height:2}
+  .forkviz .refname{color:var(--ink)} .forkviz .edge{color:var(--faint)}
+  .forkviz .commit{color:var(--accent)}
+
+  .filebox{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+           font-family:var(--mono);font-size:12.5px;line-height:1.7;padding:12px 16px;
+           white-space:pre;overflow-x:auto;color:var(--ink)}
+
+  .diffline{font-family:var(--mono);font-size:13px;line-height:2}
+  .diffline .add{color:var(--good)} .diffline .mod{color:var(--git)} .diffline .del{color:var(--bad)}
+
+  /* ── live log: right pane ──────────────────────────────── */
+  #logpane{width:360px;flex:0 0 360px;border-left:1px solid var(--line);height:100vh;
+           position:sticky;top:0;display:flex;flex-direction:column;
+           background:rgba(26,18,20,.55);transition:width .3s cubic-bezier(.22,1,.36,1),
+           flex-basis .3s cubic-bezier(.22,1,.36,1)}
+  #logpane.collapsed{width:46px;flex-basis:46px}
+  #logpane.collapsed .lp-title,#logpane.collapsed #log-cnt,#logpane.collapsed #logbody{display:none}
+  #lp-head{display:flex;align-items:center;gap:9px;padding:15px 14px 11px;cursor:pointer;
+           font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--muted);
+           text-transform:uppercase;user-select:none;border-bottom:1px solid var(--line);
+           white-space:nowrap;overflow:hidden}
+  #lp-head:hover{color:var(--ink)}
+  .live-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent);
+            animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 6px var(--accent)}50%{opacity:.35;box-shadow:none}}
+  #log-cnt{color:var(--faint);text-transform:none;letter-spacing:0;margin-left:auto}
+  #lp-head .chev{transition:transform .3s;flex:0 0 auto}
+  #logpane.collapsed .chev{transform:rotate(180deg);margin-left:auto}
+  #logbody{flex:1;overflow-y:auto;padding:8px 14px 16px;font-family:var(--mono);
+           font-size:11.5px;line-height:1.7}
+  .ll{white-space:pre-wrap;word-break:break-all;animation:llin .25s}
+  @keyframes llin{from{opacity:0}to{opacity:1}}
+  .ll.cmd{color:var(--ink);margin-top:7px} .ll.cmd::before{content:"$ ";color:var(--accent)}
+  .ll.out{color:var(--faint)}
+  .ll.ev{color:var(--git)}
+  @media (max-width:1150px){#logpane{display:none}}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
+  @media (max-width:860px){
+    #app{flex-direction:column} aside{width:100%;height:auto;position:static;flex-direction:row;
+    flex-wrap:wrap;border-right:none;border-bottom:1px solid var(--line)}
+  }
+</style>
+
+<div id="app">
+  <aside>
+    <div class="wordmark">PROXIS</div>
+    <div class="wordsub">version control for RL environments — every number below is measured, not mocked</div>
+    <div class="modechip" id="modechip"><span class="dot"></span><span id="modelabel">LIVE STORE</span></div>
+    <div class="navlabel">Requirements</div>
+    <div id="nav"></div>
+  </aside>
+  <main>
+    <div id="strip">
+      <div class="strip-in">
+        <div class="kpi"><span class="v" id="k-envs">0</span><span class="k">envs</span></div>
+        <div class="kpi"><span class="v" id="k-refs">0</span><span class="k">refs</span></div>
+        <div class="kpi"><span class="v" id="k-objs">0</span><span class="k">objects</span></div>
+        <div class="bars">
+          <div class="brow"><span class="bl">logical</span><div class="track"><div class="fill log" id="b-log"></div></div><span class="bv" id="v-log">0.0 MB</span></div>
+          <div class="brow"><span class="bl">physical</span><div class="track"><div class="fill phy" id="b-phy"></div></div><span class="bv" id="v-phy">0.0 MB</span></div>
+        </div>
+        <div class="dedup"><span class="dv" id="k-dedup">1.0×</span><span class="dk">dedup</span></div>
+      </div>
+    </div>
+    <div id="stage"></div>
+  </main>
+  <section id="logpane" hidden>
+    <div id="lp-head">
+      <span class="live-dot"></span>
+      <span class="lp-title">live log — real store</span>
+      <span id="log-cnt"></span>
+      <span class="chev">▶</span>
+    </div>
+    <div id="logbody"></div>
+  </section>
+</div>
+
+<script>
+window.PROXIS_RECORDING=null
+</script>
+<script>
+"use strict";
+const REC = window.PROXIS_RECORDING;
+const REPLAY = REC !== null;
+
+/* ── scene definitions (labels + narration + renderer keys) ── */
+const SCENES = [
+ {id:1, req:"Version environments", title:"Commit & history with unmodified jj",
+  intro:"An agent authors an environment with ordinary jj. Underneath, every version becomes a chain of hash-named, immutable objects in the shared store.",
+  steps:[{label:"Author v1 with unmodified jj", render:"r_chain",
+          narr:"The store type says <b>proxis</b> — this is stock jj running on our backend. A version is a walk of pointers: commit → tree → blob → chunks."}]},
+ {id:2, req:"Read a file at scale", title:"Read one file — without cloning",
+  intro:"The environment holds an 8 MB checkpoint. We want one tiny config file out of it, and we refuse to clone anything.",
+  steps:[{label:"Create an environment with an 8 MB checkpoint", render:"r_none",
+          narr:"8 MB of model weights just landed in the store (watch the strip above)."},
+         {label:"Read task.toml straight from the store", render:"r_file",
+          narr:"Proxis resolved the ref, walked the tree by hash, and streamed <b>only this file</b>. No working copy exists anywhere."},
+         {label:"The same read, the git way", render:"r_faceoff",
+          narr:"To answer the same question git must clone the whole repository first."}]},
+ {id:3, req:"Large artifacts · Deduplication", title:"Global & sub-file dedup",
+  intro:"Two teams, two unrelated environments, one 8 MB checkpoint — then a 64 KB edit in the middle of it. Watch what the store actually pays.",
+  steps:[{label:"Team A commits an 8 MB checkpoint", render:"r_none",
+          narr:"Baseline: 8 MB logical, 8 MB physical."},
+         {label:"Team B commits the SAME bytes in another env", render:"r_dedup",
+          narr:"Logical doubled. Physical <b>did not move</b> — identical bytes hash to identical names, so they're stored once, globally. Nobody declared anything."},
+         {label:"Edit 64 KB in the middle of the 8 MB file", render:"r_chunkmap",
+          narr:"The file to scale. Green chunks are <b>reused from v1</b> — only the red band was stored. Chunk boundaries follow content, so the stream re-syncs right after the edit."},
+         {label:"The identical edit, in git", render:"r_faceoff",
+          narr:"git has no chunk layer — any edit to a file stores a whole new copy of it."}]},
+ {id:4, req:"Compare & revert", title:"Diff two versions, then go back",
+  intro:"Comparing versions walks two trees and skips every subtree whose hash matches — cost proportional to the change. Reverting moves a pointer.",
+  steps:[{label:"Author v1, then v2", render:"r_diff",
+          narr:"The diff touched exactly what changed. Identical subtrees were skipped whole — not even read."},
+         {label:"Revert main to v1", render:"r_revert",
+          narr:"No bytes moved. The old version never stopped existing; the pointer just went back to it."}]},
+ {id:5, req:"Branching / Forking", title:"Fork an environment — zero bytes copied",
+  intro:"The environment holds 8 MB. Count the store's objects before and after the fork.",
+  steps:[{label:"Author an 8 MB environment", render:"r_none",
+          narr:"Ready. Note the object count in the strip."},
+         {label:"Fork it", render:"r_fork",
+          narr:"Object count unchanged. A fork is <b>two ref rows pointing at one commit</b>. 10,000 forks of a 40 GB environment cost 10,000 database rows — not 400 TB."},
+         {label:"git's fork: a clone", render:"r_faceoff",
+          narr:"git's nearest equivalent copies every object."}]},
+ {id:6, req:"Discard frees storage", title:"Ephemeral A/B branch → reclaim",
+  intro:"Experiments must be cheap to create AND cheap to throw away. This one diverges by ~2 MB and carries a TTL.",
+  steps:[{label:"Author main + a 2 MB divergent experiment (TTL 0)", render:"r_dedup",
+          narr:"Even the experiment dedups — it still shares most of its bytes with main."},
+         {label:"Expire, then garbage-collect", render:"r_gc",
+          narr:"GC walked from the live refs and deleted only what nothing can reach — the experiment's <b>exclusive</b> chunks. Shared history untouched."}]},
+ {id:7, req:"Concurrent automations", title:"Safe concurrent writes",
+  intro:"Two automations read the same ref, then both try to move it. Exactly one may win, and the loser must find out.",
+  steps:[{label:"Both writers read the current generation", render:"r_gen",
+          narr:"Each writer now believes the ref is at this generation."},
+         {label:"Both write with that expected generation", render:"r_race",
+          narr:"A wins and bumps the generation. B's write carries a stale generation and is <b>rejected</b> — it re-reads and retries. Nothing is silently lost."},
+         {label:"Retry twice with one idempotency key", render:"r_idem",
+          narr:"Same key, same outcome, no duplicate side-effects."}]},
+ {id:8, req:"Stability / integrity", title:"Damaged data is refused, never served",
+  intro:"We corrupt 16 bytes inside one stored chunk, directly on disk, then read it back.",
+  steps:[{label:"Author, then flip 16 bytes of one chunk on disk", render:"r_corrupt",
+          narr:"The damage is real and silent — no process saw it happen."},
+         {label:"Read the damaged file back", render:"r_stamp",
+          narr:"An object's name <b>is</b> its BLAKE3 checksum, so every read re-verifies for free. A mismatch is an error, not a value."}]},
+ {id:9, req:"Scoped authorization", title:"Capability tokens: env × operation",
+  intro:"Mint a token that can read everything but write nothing, and try both.",
+  steps:[{label:"Mint a token: envs/* × read", render:"r_token",
+          narr:"The server stores only a hash of this token, mapped to its scopes."},
+         {label:"Read with the token", render:"r_allowed",
+          narr:"Reading is inside the token's scope."},
+         {label:"Write with the token", render:"r_stamp",
+          narr:"The token simply does not carry <b>write</b>. There is no rule to bypass — the capability isn't there."}]},
+ {id:10, req:"Build & sync", title:"One event-driven pipeline",
+  intro:"Every ref move appends an event. One worker with a cursor consumes them — this replaces N per-repo GitHub Actions.",
+  steps:[{label:"Author — the ref move emits an event", render:"r_events",
+          narr:"The append-only event log: who moved which ref, old → new."},
+         {label:"Run the build worker", render:"r_build",
+          narr:"The worker read past its cursor, materialized the commit, and attached build + sync notes <b>to the commit hash</b> — ten forks of this commit would build once."},
+         {label:"Run it again", render:"r_cached",
+          narr:"Idempotent: the commit already carries a build note, so nothing rebuilds. Retries and replays are free."},
+         {label:"Read the notes on the commit", render:"r_notes",
+          narr:"The build results live on the version itself, addressable by any consumer."}]}
+];
+
+/* ── tiny DOM helpers ── */
+const $=(s,p=document)=>p.querySelector(s);
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!==undefined)e.innerHTML=html;return e}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function mb(b){return (b/1048576).toFixed(1)+" MB"}
+function fmt(n){return Number(n).toLocaleString("en-US")}
+const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function countUp(node, target, {dur=900, decimals=0, suffix=""}={}){
+  if(REDUCED){node.textContent=target.toFixed(decimals)+suffix;return}
+  const t0=performance.now();
+  function tick(t){
+    const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+    node.textContent=(target*e).toFixed(decimals)+suffix;
+    if(p<1)requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ── store strip ── */
+let lastStats=null;
+function updateStrip(st){
+  if(!st)return; lastStats=st;
+  $("#k-envs").textContent=st.envs; $("#k-refs").textContent=st.refs; $("#k-objs").textContent=st.objects;
+  $("#v-log").textContent=mb(st.logical); $("#v-phy").textContent=mb(st.physical);
+  const max=Math.max(st.logical,1);
+  $("#b-log").style.width=(st.logical/max*100)+"%";
+  $("#b-phy").style.width=(st.physical/max*100)+"%";
+  const d=st.physical>0?st.logical/st.physical:1;
+  countUp($("#k-dedup"),d,{decimals:1,suffix:"×",dur:700});
+}
+
+/* ── step renderers ── */
+const R={
+ r_none(d,box){box.remove()},
+ r_chain(d,box){
+  box.append(el("div","forkviz",
+   `commit <span class="commit">${esc(d.commit.slice(0,12))}…</span> <span class="edge">──▶</span> tree <span class="edge">──▶</span> blob(task.toml) <span class="edge">──▶</span> [ chunk · chunk · … ]<br>`+
+   `<span class="edge">(version)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(folder)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(file = chunk list)&nbsp;&nbsp;&nbsp;(bytes — the dedup unit)</span>`));
+  box.append(el("div","kv",`store type: <span class="k">${esc(d.store_type)}</span> — stock jj, our storage`));
+ },
+ r_file(d,box){
+  box.append(el("div","filebox",esc(d.content)));
+  const b=el("div","bignum good"); box.append(b); countUp(b,d.bytes,{suffix:" B"});
+  box.append(el("div","bigcap","bytes moved to answer the question"));
+ },
+ r_faceoff(d,box){
+  const f=el("div","faceoff");
+  const usv=d.us_kb, gv=d.git_kb;
+  f.append(row("us","PROXIS",d.us_label),row("them","GIT",d.git_label));
+  box.append(f);
+  function row(cls,who,lab){
+    const r=el("div","forow "+cls);
+    r.append(el("span","who",who));
+    const t=el("div","ftrack"),fl=el("div","ffill"); t.append(fl); r.append(t);
+    r.append(el("span","fval",esc(lab)));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      fl.style.width=(cls==="them"?100:Math.max(usv/gv*100, usv>0?1.5:0))+"%";
+    }));
+    return r;
+  }
+  const v=el("div","verdict"); box.append(v);
+  if(usv<=0){v.textContent="└─ git moved data; Proxis moved NOTHING ─┘"}
+  else{
+    const mult=Math.round(gv/usv); v.textContent="└─ git moved ≈";
+    const n=el("span"); v.append(n,"× more for the same result ─┘");
+    countUp(n,mult,{dur:1200});
+  }
+ },
+ r_dedup(d,box){
+  const b=el("div","bignum good"); box.append(b);
+  countUp(b,d.dedup,{decimals:1,suffix:"×"});
+  box.append(el("div","bigcap",esc(d.caption)));
+ },
+ r_chunkmap(d,box){
+  const W=40, red=Math.max(1,Math.min(W,Math.round(d.added_kb*W/8192)));
+  const start=Math.floor(W/2-red/2);
+  const row=el("div","chunkrow");
+  const cells=[];
+  for(let i=0;i<W;i++){
+    const c=el("div","chunk "+(i>=start&&i<start+red?"fresh":"reused"));
+    c.title=(i>=start&&i<start+red?"newly stored":"reused from v1");
+    row.append(c); cells.push(c);
+  }
+  box.append(el("div","bigcap","models/judge.ckpt as stored after the edit — to scale, 8 MB across"));
+  box.append(row);
+  cells.forEach((c,i)=>setTimeout(()=>c.classList.add("on"), REDUCED?0:100+i*22));
+  const lg=el("div","legend");
+  lg.append(el("span","",`<span class="sw" style="background:var(--good)"></span>reused from v1`),
+            el("span","",`<span class="sw" style="background:var(--bad)"></span>newly stored — <b style="color:var(--ink)">${fmt(d.added_kb)} KB</b>`));
+  box.append(lg);
+ },
+ r_diff(d,box){
+  const dv=el("div","diffline");
+  d.diff.forEach(([m,p])=>{
+    const cls=m==="+"?"add":m==="-"?"del":"mod";
+    dv.append(el("div","",`<span class="${cls}">${m}</span> ${esc(p)}`));
+  });
+  box.append(dv);
+  box.append(el("div","kv",`v1 <span class="hash">${esc(d.c1.slice(0,12))}…</span> → v2 <span class="hash">${esc(d.c2.slice(0,12))}…</span>`));
+ },
+ r_revert(d,box){
+  box.append(el("div","forkviz",
+   `refs/heads/main <span class="edge">─╮</span>&nbsp;&nbsp;v2 <span class="commit">${esc(d.c2.slice(0,10))}…</span><br>`+
+   `<span class="edge">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;╰▶</span> v1 <span class="commit">${esc(d.c1.slice(0,10))}…</span>&nbsp;&nbsp;<span style="color:var(--good)">(pointer moved back — instant)</span>`));
+  box.append(el("div","kv",`task.toml now reads: <span class="k">${esc(d.revision)}</span>`));
+ },
+ r_fork(d,box){
+  box.append(el("div","forkviz",
+   `<span class="refname">envs/web-checkout</span>&nbsp;&nbsp;&nbsp; <span class="edge">─┐</span><br>`+
+   `<span class="refname">envs/web-checkout-de</span> <span class="edge">─┴──▶</span> commit <span class="commit">${esc(d.commit.slice(0,12))}…</span>`));
+  const b=el("div","bignum good"); box.append(b); b.textContent="0 B";
+  box.append(el("div","bigcap",`copied by the fork — objects in store: ${d.before} → ${d.after}`));
+ },
+ r_gc(d,box){
+  const b=el("div","bignum good"); box.append(b);
+  countUp(b,d.freed/1048576,{decimals:1,suffix:" MB"});
+  box.append(el("div","bigcap",`reclaimed — kept ${d.kept} reachable objects, deleted ${d.deleted}. Exactly the experiment's exclusive chunks.`));
+ },
+ r_gen(d,box){
+  box.append(el("div","kv",`refs/heads/main is at generation <span class="k">${d.gen}</span> — both writers hold this number`));
+ },
+ r_race(d,box){
+  const r=el("div","race");
+  r.append(el("div","rrow",`agent A ─ write --expect-gen ${d.gen} ──▶ <span class="badge ok">✓ applied · gen → ${d.gen+1}</span>`));
+  r.append(el("div","rrow",`agent B ─ write --expect-gen ${d.gen} ──▶ <span class="badge no">✗ rejected — the world moved</span>`));
+  box.append(r);
+ },
+ r_idem(d,box){
+  const b=el("div","bignum good"); box.append(b); b.textContent="+"+d.extra;
+  box.append(el("div","bigcap","extra events from retrying with the same idempotency key"));
+ },
+ r_corrupt(d,box){
+  box.append(el("div","forkviz",
+   `chunk <span class="commit">${esc(d.victim)}…</span>&nbsp;&nbsp; <span style="color:var(--good)">██████████</span><span style="color:var(--bad)">╳╳</span><span style="color:var(--good)">██████████</span>&nbsp;&nbsp;<span class="edge">(16 bytes flipped)</span>`));
+ },
+ r_stamp(d,box){
+  const w=el("div","stamp-wrap"); w.append(el("div","stamp",esc(d.stamp))); box.append(w);
+ },
+ r_token(d,box){
+  box.append(el("div","kv",`token <span class="k">qa-bot</span> = <span class="hash">envs/*</span> × {<span class="k">read</span>}&nbsp;&nbsp;— server keeps hash(token) → scopes`));
+ },
+ r_allowed(d,box){
+  box.append(el("div","race",`<div class="rrow">read task.toml ──▶ <span class="badge ok">✓ ALLOWED</span></div>`));
+ },
+ r_events(d,box){
+  const kvBox=el("div","kv");
+  d.events.forEach(e=>kvBox.append(el("div","",esc(e))));
+  box.append(kvBox);
+ },
+ r_build(d,box){
+  const p=el("div","pipe");
+  const names=["ref moves","event log","worker (cursor)","build","notes on commit"];
+  const chips=names.map((n,i)=>{const c=el("span","pchip",esc(n));p.append(c);
+    if(i<names.length-1)p.append(el("span","parrow","→"));return c});
+  box.append(p);
+  chips.forEach((c,i)=>setTimeout(()=>c.classList.add("lit"),REDUCED?0:200+i*350));
+  box.append(el("div","kv",esc(d.out)));
+ },
+ r_cached(d,box){
+  box.append(el("div","kv",`<span class="k">${esc(d.out)}</span> — already built for this commit`));
+ },
+ r_notes(d,box){
+  const kvBox=el("div","kv");
+  d.notes.forEach(([ns,pl])=>kvBox.append(el("div","",`<span class="k">${esc(ns)}</span>  ${esc(pl)}`)));
+  box.append(kvBox);
+ },
+};
+
+/* ── app state & flow ── */
+let cur=0, stepIdx=0, running=false;
+const done=new Set();
+
+function nav(){
+  const n=$("#nav"); n.innerHTML="";
+  SCENES.forEach((s,i)=>{
+    const b=el("button","scene-btn"+(i===cur?" active":""));
+    b.append(el("span","n",String(s.id)),el("span","",esc(s.req)));
+    if(done.has(s.id))b.append(el("span","done","✓"));
+    b.onclick=()=>{cur=i;openScene()};
+    n.append(b);
+  });
+}
+
+function openScene(){
+  stepIdx=0; nav();
+  const s=SCENES[cur], st=$("#stage"); st.innerHTML="";
+  st.append(el("div","req-eyebrow",`Requirement ${s.id} / 10 · ${esc(s.req)}`));
+  const h=el("h1"); h.textContent=s.title; st.append(h);
+  st.append(el("div","scene-intro",esc(s.intro)));
+  st.append(el("div","steps"));
+  const c=el("div"); c.id="controls"; st.append(c);
+  controls();
+}
+
+function controls(){
+  const s=SCENES[cur], c=$("#controls"); c.innerHTML="";
+  if(stepIdx<s.steps.length){
+    const b=el("button","run-btn",`▶&nbsp; ${esc(s.steps[stepIdx].label)}`);
+    b.onclick=runStep; c.append(b);
+    if(stepIdx===0&&!REPLAY)c.append(el("span","",`<span style="color:var(--faint);font-size:12.5px">resets to a clean store first</span>`));
+  }else{
+    done.add(s.id); nav();
+    c.append(el("span","satisfied",`✓ requirement satisfied — ${esc(s.req)}`));
+    if(cur<SCENES.length-1){
+      const nx=el("button","ghost-btn",`Next: ${esc(SCENES[cur+1].req)} →`);
+      nx.onclick=()=>{cur++;openScene()}; c.append(nx);
+    }
+  }
+}
+
+async function runStep(){
+  if(running)return; running=true;
+  const s=SCENES[cur], step=s.steps[stepIdx], btn=$(".run-btn");
+  if(btn){btn.disabled=true;btn.innerHTML="running against the real store…"}
+  let resp;
+  try{
+    if(REPLAY){
+      resp=REC[s.id+":"+stepIdx];
+      await new Promise(r=>setTimeout(r,REDUCED?0:350));
+    }else{
+      const r=await fetch(`/api/run/${s.id}/${stepIdx}`,{method:"POST"});
+      resp=await r.json();
+    }
+    if(!resp||resp.ok===false)throw new Error(resp&&resp.error||"no data for this step");
+  }catch(e){
+    running=false;
+    if(btn){btn.disabled=false;btn.innerHTML=`▶&nbsp; ${esc(step.label)}`}
+    $("#controls").append(el("div","err","step failed: "+esc(e.message)));
+    return;
+  }
+  const card=el("div","step");
+  const head=el("div","step-head");
+  head.append(el("span","sn",`${s.id}.${stepIdx+1}`),el("span","sl",esc(step.label)));
+  card.append(head);
+  if(resp.log&&resp.log.length){
+    const t=el("div","term");
+    resp.log.forEach(([cmd,out])=>{
+      t.append(el("div","cmd",esc(cmd)));
+      if(out)t.append(el("div","",esc(out)));
+    });
+    card.append(t);
+  }
+  const viz=el("div","viz"); card.append(viz);
+  card.append(el("div","narr",step.narr));
+  $(".steps").append(card);
+  (R[step.render]||R.r_none)(resp.data||{},viz);
+  updateStrip(resp.stats);
+  card.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"end"});
+  stepIdx++; running=false; controls();
+}
+
+/* ── live log pane: tail every real command + store event ── */
+let tailA=0, tailE=0, logCount=0;
+function logLine(cls,text){
+  const body=$("#logbody");
+  const stick=body.scrollTop+body.clientHeight>=body.scrollHeight-30;
+  body.append(el("div","ll "+cls,esc(text)));
+  while(body.children.length>400)body.firstChild.remove();
+  if(stick)body.scrollTop=body.scrollHeight;
+  logCount++; $("#log-cnt").textContent=`· ${logCount} lines`;
+}
+async function pollTail(){
+  try{
+    const r=await fetch(`/api/tail?a=${tailA}&e=${tailE}`);
+    const t=await r.json();
+    if(!t.ok)return;
+    t.activity.forEach(en=>{
+      logLine("cmd",en.cmd);
+      if(en.out)en.out.split("\n").slice(0,12).forEach(l=>logLine("out","  "+l));
+    });
+    t.events.forEach(ev=>logLine("ev",ev));
+    tailA=t.next_a; tailE=t.next_e;
+    if(t.stats)updateStrip(t.stats);
+  }catch(e){/* server gone; keep trying */}
+}
+
+/* ── boot ── */
+if(REPLAY){
+  $("#modechip").classList.add("replay");
+  $("#modelabel").textContent="REPLAY · REAL RECORDED RUN";
+}else{
+  document.body.classList.add("live");
+  const p=$("#logpane"); p.hidden=false;
+  $("#lp-head").onclick=()=>p.classList.toggle("collapsed");
+  pollTail(); setInterval(pollTail,1000);
+}
+nav(); openScene();
+</script>
